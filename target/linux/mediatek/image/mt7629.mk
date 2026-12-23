@@ -1,4 +1,6 @@
-KERNEL_LOADADDR := 0x40008000
+ifneq ($(KERNEL),6.1)
+DTS_DIR := $(DTS_DIR)/mediatek
+endif
 
 define Device/mediatek_mt7629-rfb
   DEVICE_VENDOR := MediaTek

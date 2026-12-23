@@ -18,6 +18,10 @@ opkg_package_files = $(wildcard \
 	$(foreach dir,$(PACKAGE_SUBDIRS), \
 	  $(foreach pkg,$(1), $(dir)/$(pkg)_*.ipk)))
 
+apk_package_files = $(wildcard \
+	$(foreach dir,$(PACKAGE_SUBDIRS), \
+	  $(foreach pkg,$(1), $(dir)/$(pkg)-[0-9]*.apk)))
+
 # 1: package name
 define FeedPackageDir
 $(strip $(if $(CONFIG_PER_FEED_REPO), \
@@ -27,17 +31,24 @@ $(strip $(if $(CONFIG_PER_FEED_REPO), \
   $(PACKAGE_DIR)))
 endef
 
+# Public release feeds provide userspace packages for the target architecture.
+# Kernel modules must match the exact kernel build.
+RELEASE_FEEDS:=base luci packages routing telephony
+
 # 1: destination file
-define FeedSourcesAppend
+define FeedSourcesAppendOPKG
+( :; \
+  $(foreach feed,$(if $(VERSION_REPO),$(RELEASE_FEEDS)), \
+    echo 'src/gz openwrt_$(feed) %U/packages/%A/$(feed)';) \
+) >> $(1)
+endef
+
+# 1: destination file
+define FeedSourcesAppendAPK
 ( \
-  echo 'src/gz %d_core %U/targets/%S/packages'; \
-  $(strip $(if $(CONFIG_PER_FEED_REPO), \
-	echo 'src/gz %d_base %U/packages/%A/base'; \
-	$(if $(filter %SNAPSHOT-y,$(VERSION_NUMBER)-$(CONFIG_BUILDBOT)), \
-		echo 'src/gz %d_kmods %U/targets/%S/kmods/$(LINUX_VERSION)-$(LINUX_RELEASE)-$(LINUX_VERMAGIC)';) \
-	$(foreach feed,$(FEEDS_AVAILABLE), \
-		$(if $(CONFIG_FEED_$(feed)), \
-			echo '$(if $(filter m,$(CONFIG_FEED_$(feed))),# )src/gz %d_$(feed) %U/packages/%A/$(feed)';)))) \
+  echo '# Add custom APK repositories to /etc/apk/repositories.d/customfeeds.list'; \
+  $(foreach feed,$(if $(VERSION_REPO),$(RELEASE_FEEDS)), \
+    echo '%U/packages/%A/$(feed)/packages.adb';) \
 ) >> $(1)
 endef
 
